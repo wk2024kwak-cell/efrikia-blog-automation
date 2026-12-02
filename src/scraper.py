@@ -1,0 +1,45 @@
+from datetime import datetime
+
+import requests
+from bs4 import BeautifulSoup
+
+from src.models import PressRelease
+
+
+def parse_press_releases(html: str) -> list[PressRelease]:
+    soup = BeautifulSoup(html, "html.parser")
+    releases = []
+    for card in soup.select(".blog-card__body"):
+        date_el = card.select_one(".blog-card__date")
+        link_el = card.select_one(".blog-card__title a")
+        excerpt_el = card.select_one(".blog-card__excerpt")
+        date_text = date_el.get_text(strip=True)
+        date_iso = datetime.strptime(date_text, "%B %d, %Y").strftime("%Y-%m-%d")
+        releases.append(
+            PressRelease(
+                title=link_el.get_text(strip=True),
+                url=link_el["href"],
+                date=date_iso,
+                excerpt=excerpt_el.get_text(strip=True),
+            )
+        )
+    return releases
+
+
+def parse_article_body(html: str) -> str:
+    soup = BeautifulSoup(html, "html.parser")
+    container = soup.select_one(".hs-blog__content")
+    if container is None:
+        return ""
+    paragraphs = [p.get_text(strip=True) for p in container.find_all("p")]
+    return "\n\n".join(paragraphs)
+
+
+def fetch(url: str) -> str:
+    response = requests.get(url, timeout=15)
+    response.raise_for_status()
+    return response.text
+
+
+def fetch_press_releases(listing_url: str = "https://hammerspace.com/news-room/") -> list[PressRelease]:
+    return parse_press_releases(fetch(listing_url))
