@@ -13,6 +13,9 @@ def parse_press_releases(html: str) -> list[PressRelease]:
         date_el = card.select_one(".blog-card__date")
         link_el = card.select_one(".blog-card__title a")
         excerpt_el = card.select_one(".blog-card__excerpt")
+        if date_el is None or link_el is None or excerpt_el is None:
+            print("Skipping press release card missing an expected element")
+            continue
         date_text = date_el.get_text(strip=True)
         date_iso = datetime.strptime(date_text, "%B %d, %Y").strftime("%Y-%m-%d")
         releases.append(

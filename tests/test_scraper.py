@@ -32,6 +32,23 @@ def test_parse_press_releases_returns_empty_list_when_no_cards():
     assert parse_press_releases("<html><body>no cards here</body></html>") == []
 
 
+def test_parse_press_releases_skips_card_missing_an_expected_element():
+    malformed_html = LISTING_HTML + """
+<div class="blog-card__body">
+  <p class="blog-card__date">October 1, 2026</p>
+  <h2 class="blog-card__title">
+    <a href="https://hammerspace.com/release-three/">Release Three Title</a>
+  </h2>
+</div>
+"""
+    releases = parse_press_releases(malformed_html)
+    assert len(releases) == 2
+    assert {r.url for r in releases} == {
+        "https://hammerspace.com/release-one/",
+        "https://hammerspace.com/release-two/",
+    }
+
+
 def test_parse_press_releases_raises_on_unexpected_date_format():
     bad_html = LISTING_HTML.replace("December 1, 2026", "2026/12/01")
     import pytest

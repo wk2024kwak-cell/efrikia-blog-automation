@@ -1,5 +1,7 @@
 from unittest.mock import patch, call, MagicMock
 
+import pytest
+
 from src.models import PressRelease
 from src.github_ops import branch_name_for, commit_and_push_state, create_draft_pr
 
@@ -25,6 +27,15 @@ def test_commit_and_push_state_runs_add_commit_push_in_order():
         ]
 
 
+PR_BODY = (
+    f"Source: {RELEASE.url}\n\n"
+    "검토 체크리스트:\n"
+    "- [ ] 규정/수치/고객명 등 사실 확인\n"
+    "- [ ] 원문과 표현이 과도하게 겹치지 않는지 확인\n"
+    "- [ ] 기존 블로그 시리즈와 톤이 맞는지 확인"
+)
+
+
 def test_create_draft_pr_runs_git_and_gh_then_returns_pr_url():
     with patch("src.github_ops.subprocess.run") as mock_run:
         gh_result = MagicMock(stdout="https://github.com/org/repo/pull/1\n")
@@ -40,7 +51,26 @@ def test_create_draft_pr_runs_git_and_gh_then_returns_pr_url():
         assert calls[2] == call(["git", "commit", "-m", f"Add draft: {RELEASE.title}"], cwd="/repo", check=True)
         assert calls[3] == call(["git", "push", "-u", "origin", branch], cwd="/repo", check=True)
         assert calls[4] == call(
-            ["gh", "pr", "create", "--title", RELEASE.title, "--body", f"Source: {RELEASE.url}", "--head", branch, "--base", "main"],
+            ["gh", "pr", "create", "--title", RELEASE.title, "--body", PR_BODY, "--head", branch, "--base", "main"],
             cwd="/repo", check=True, capture_output=True, text=True,
         )
         assert calls[5] == call(["git", "checkout", "main"], cwd="/repo", check=True)
+
+
+def test_create_draft_pr_checks_out_base_branch_even_if_push_fails():
+    import subprocess as subprocess_module
+
+    with patch("src.github_ops.subprocess.run") as mock_run:
+        mock_run.side_effect = [
+            MagicMock(),  # checkout -b
+            MagicMock(),  # add
+            MagicMock(),  # commit
+            subprocess_module.CalledProcessError(1, ["git", "push"]),  # push fails
+            MagicMock(),  # checkout main (in finally)
+        ]
+
+        with pytest.raises(subprocess_module.CalledProcessError):
+            create_draft_pr(RELEASE, "drafts/x.md", "/repo")
+
+        branch = "draft/2026-12-01-hammerspace-powers-first-super-intelligence-factory"
+        assert mock_run.call_args_list[-1] == call(["git", "checkout", "main"], cwd="/repo", check=True)

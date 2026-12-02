@@ -16,17 +16,25 @@ def commit_and_push_state(repo_dir: str, state_path: str, message: str) -> None:
 
 def create_draft_pr(release: PressRelease, draft_path: str, repo_dir: str, base_branch: str = "main") -> str:
     branch = branch_name_for(release)
-    subprocess.run(["git", "checkout", "-b", branch], cwd=repo_dir, check=True)
-    subprocess.run(["git", "add", draft_path], cwd=repo_dir, check=True)
-    subprocess.run(["git", "commit", "-m", f"Add draft: {release.title}"], cwd=repo_dir, check=True)
-    subprocess.run(["git", "push", "-u", "origin", branch], cwd=repo_dir, check=True)
-    gh_result = subprocess.run(
-        ["gh", "pr", "create", "--title", release.title, "--body", f"Source: {release.url}", "--head", branch, "--base", base_branch],
-        cwd=repo_dir,
-        check=True,
-        capture_output=True,
-        text=True,
+    pr_body = (
+        f"Source: {release.url}\n\n"
+        "검토 체크리스트:\n"
+        "- [ ] 규정/수치/고객명 등 사실 확인\n"
+        "- [ ] 원문과 표현이 과도하게 겹치지 않는지 확인\n"
+        "- [ ] 기존 블로그 시리즈와 톤이 맞는지 확인"
     )
-    pr_url = gh_result.stdout.strip().splitlines()[-1]
-    subprocess.run(["git", "checkout", base_branch], cwd=repo_dir, check=True)
-    return pr_url
+    subprocess.run(["git", "checkout", "-b", branch], cwd=repo_dir, check=True)
+    try:
+        subprocess.run(["git", "add", draft_path], cwd=repo_dir, check=True)
+        subprocess.run(["git", "commit", "-m", f"Add draft: {release.title}"], cwd=repo_dir, check=True)
+        subprocess.run(["git", "push", "-u", "origin", branch], cwd=repo_dir, check=True)
+        gh_result = subprocess.run(
+            ["gh", "pr", "create", "--title", release.title, "--body", pr_body, "--head", branch, "--base", base_branch],
+            cwd=repo_dir,
+            check=True,
+            capture_output=True,
+            text=True,
+        )
+        return gh_result.stdout.strip().splitlines()[-1]
+    finally:
+        subprocess.run(["git", "checkout", base_branch], cwd=repo_dir, check=True)

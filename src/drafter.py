@@ -16,6 +16,7 @@ def build_prompt(release: PressRelease, article_body: str, style_samples: list[s
         "- 한국어로 작성하세요.\n"
         "- 원문을 그대로 번역하지 말고, 한국 시장 맥락과 efrikia의 관점을 반영해 재구성하세요.\n"
         "- 제공된 샘플 글과 비슷한 톤과 구조를 유지하세요.\n"
+        "- 확인되지 않은 규정·수치·고객명을 만들어내지 말고, 원문에 없는 사실은 쓰지 마세요.\n"
     )
 
 
@@ -28,8 +29,7 @@ def generate_draft(
 ) -> str:
     response = client.messages.create(
         model=model,
-        max_tokens=4096,
-        temperature=0.7,
+        max_tokens=16000,
         messages=[{"role": "user", "content": build_prompt(release, article_body, style_samples)}],
     )
-    return response.content[0].text
+    return next(block.text for block in response.content if block.type == "text")

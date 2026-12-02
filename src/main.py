@@ -18,19 +18,20 @@ def find_new_releases(releases: list[PressRelease], state: dict) -> list[PressRe
     return [r for r in releases if state_store.is_new(state, r.url)]
 
 
-def run() -> None:
+def run() -> int:
     repo_dir = os.getcwd()
     state = state_store.load_state(STATE_PATH)
     releases = scraper.fetch_press_releases()
     new_releases = find_new_releases(releases, state)
     if not new_releases:
-        return
+        return 0
 
     style_samples = [
         open(path, encoding="utf-8").read() for path in sorted(glob.glob("references/*.md"))
     ]
     client = anthropic.Anthropic(api_key=os.environ["ANTHROPIC_API_KEY"])
 
+    had_failure = False
     for release in new_releases:
         try:
             article_body = scraper.parse_article_body(scraper.fetch(release.url))
@@ -55,4 +56,11 @@ def run() -> None:
                 repo_dir, STATE_PATH, f"chore: record PR link for {release.title}"
             )
         except Exception as exc:
+            had_failure = True
             print(f"Failed to process release {release.url}: {exc}")
+
+    return 1 if had_failure else 0
+
+
+if __name__ == "__main__":
+    raise SystemExit(run())

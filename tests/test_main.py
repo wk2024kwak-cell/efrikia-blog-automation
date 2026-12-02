@@ -13,6 +13,8 @@ def test_find_new_releases_excludes_urls_already_in_state():
 
 from unittest.mock import patch, MagicMock
 import json
+import runpy
+import pytest
 from src import main
 
 
@@ -34,8 +36,9 @@ def test_run_processes_one_new_release_end_to_end(tmp_path, monkeypatch):
          patch("src.main.github_ops.create_draft_pr", return_value="https://github.com/org/repo/pull/1") as mock_pr, \
          patch("src.main.anthropic.Anthropic") as mock_client_cls:
 
-        main.run()
+        result = main.run()
 
+    assert result == 0
     state = json.loads((tmp_path / "state" / "seen.json").read_text(encoding="utf-8"))
     assert state["https://x/release/"]["pr_url"] == "https://github.com/org/repo/pull/1"
     assert mock_commit.call_count == 2
@@ -62,8 +65,9 @@ def test_run_continues_after_one_release_fails_to_draft(tmp_path, monkeypatch):
          patch("src.main.github_ops.create_draft_pr", return_value="https://github.com/org/repo/pull/2"), \
          patch("src.main.anthropic.Anthropic"):
 
-        main.run()
+        result = main.run()
 
+    assert result == 1
     state = json.loads((tmp_path / "state" / "seen.json").read_text(encoding="utf-8"))
     assert "https://x/fail/" not in state
     assert state["https://x/ok/"]["pr_url"] == "https://github.com/org/repo/pull/2"
@@ -82,7 +86,21 @@ def test_run_does_nothing_when_no_new_releases(tmp_path, monkeypatch):
     with patch("src.main.scraper.fetch_press_releases", return_value=[release]), \
          patch("src.main.github_ops.commit_and_push_state") as mock_commit, \
          patch("src.main.github_ops.create_draft_pr") as mock_pr:
-        main.run()
+        result = main.run()
 
+    assert result == 0
     mock_commit.assert_not_called()
     mock_pr.assert_not_called()
+
+
+def test_main_module_runs_when_executed_as_script(tmp_path, monkeypatch):
+    monkeypatch.chdir(tmp_path)
+    (tmp_path / "state").mkdir()
+    (tmp_path / "state" / "seen.json").write_text("{}", encoding="utf-8")
+    monkeypatch.setenv("ANTHROPIC_API_KEY", "test-key")
+
+    with patch("src.scraper.fetch_press_releases", return_value=[]):
+        with pytest.raises(SystemExit) as exc_info:
+            runpy.run_module("src.main", run_name="__main__")
+
+    assert exc_info.value.code == 0
