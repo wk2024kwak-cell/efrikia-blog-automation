@@ -1,0 +1,88 @@
+from src.models import PressRelease
+from src.main import find_new_releases
+
+
+def test_find_new_releases_excludes_urls_already_in_state():
+    releases = [
+        PressRelease(title="A", url="https://a/", date="2026-01-01", excerpt=""),
+        PressRelease(title="B", url="https://b/", date="2026-01-02", excerpt=""),
+    ]
+    state = {"https://a/": {}}
+    assert find_new_releases(releases, state) == [releases[1]]
+
+
+from unittest.mock import patch, MagicMock
+import json
+from src import main
+
+
+def test_run_processes_one_new_release_end_to_end(tmp_path, monkeypatch):
+    monkeypatch.chdir(tmp_path)
+    (tmp_path / "state").mkdir()
+    (tmp_path / "state" / "seen.json").write_text("{}", encoding="utf-8")
+    (tmp_path / "references").mkdir()
+    (tmp_path / "references" / "sample.md").write_text("샘플 글", encoding="utf-8")
+    monkeypatch.setenv("ANTHROPIC_API_KEY", "test-key")
+
+    release = main.PressRelease(title="T", url="https://x/release/", date="2026-12-01", excerpt="e")
+
+    with patch("src.main.scraper.fetch_press_releases", return_value=[release]), \
+         patch("src.main.scraper.fetch", return_value="<html></html>"), \
+         patch("src.main.scraper.parse_article_body", return_value="본문"), \
+         patch("src.main.drafter.generate_draft", return_value="초안"), \
+         patch("src.main.github_ops.commit_and_push_state") as mock_commit, \
+         patch("src.main.github_ops.create_draft_pr", return_value="https://github.com/org/repo/pull/1") as mock_pr, \
+         patch("src.main.anthropic.Anthropic") as mock_client_cls:
+
+        main.run()
+
+    state = json.loads((tmp_path / "state" / "seen.json").read_text(encoding="utf-8"))
+    assert state["https://x/release/"]["pr_url"] == "https://github.com/org/repo/pull/1"
+    assert mock_commit.call_count == 2
+    mock_pr.assert_called_once()
+    assert (tmp_path / "drafts" / "2026-12-01-t.md").exists()
+
+
+def test_run_continues_after_one_release_fails_to_draft(tmp_path, monkeypatch):
+    monkeypatch.chdir(tmp_path)
+    (tmp_path / "state").mkdir()
+    (tmp_path / "state" / "seen.json").write_text("{}", encoding="utf-8")
+    (tmp_path / "references").mkdir()
+    (tmp_path / "references" / "sample.md").write_text("샘플 글", encoding="utf-8")
+    monkeypatch.setenv("ANTHROPIC_API_KEY", "test-key")
+
+    failing = main.PressRelease(title="Fail", url="https://x/fail/", date="2026-12-01", excerpt="e")
+    ok = main.PressRelease(title="Ok", url="https://x/ok/", date="2026-12-02", excerpt="e")
+
+    with patch("src.main.scraper.fetch_press_releases", return_value=[failing, ok]), \
+         patch("src.main.scraper.fetch", return_value="<html></html>"), \
+         patch("src.main.scraper.parse_article_body", return_value="본문"), \
+         patch("src.main.drafter.generate_draft", side_effect=[RuntimeError("API down"), "초안"]), \
+         patch("src.main.github_ops.commit_and_push_state"), \
+         patch("src.main.github_ops.create_draft_pr", return_value="https://github.com/org/repo/pull/2"), \
+         patch("src.main.anthropic.Anthropic"):
+
+        main.run()
+
+    state = json.loads((tmp_path / "state" / "seen.json").read_text(encoding="utf-8"))
+    assert "https://x/fail/" not in state
+    assert state["https://x/ok/"]["pr_url"] == "https://github.com/org/repo/pull/2"
+
+
+def test_run_does_nothing_when_no_new_releases(tmp_path, monkeypatch):
+    monkeypatch.chdir(tmp_path)
+    (tmp_path / "state").mkdir()
+    (tmp_path / "state" / "seen.json").write_text(
+        json.dumps({"https://x/release/": {"title": "T", "date": "2026-12-01", "seen_at": "s", "pr_url": None}}),
+        encoding="utf-8",
+    )
+    monkeypatch.setenv("ANTHROPIC_API_KEY", "test-key")
+    release = main.PressRelease(title="T", url="https://x/release/", date="2026-12-01", excerpt="e")
+
+    with patch("src.main.scraper.fetch_press_releases", return_value=[release]), \
+         patch("src.main.github_ops.commit_and_push_state") as mock_commit, \
+         patch("src.main.github_ops.create_draft_pr") as mock_pr:
+        main.run()
+
+    mock_commit.assert_not_called()
+    mock_pr.assert_not_called()

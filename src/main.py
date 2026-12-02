@@ -1,0 +1,58 @@
+import glob
+import os
+from datetime import datetime, timezone
+
+import anthropic
+
+import src.scraper as scraper
+import src.drafter as drafter
+import src.pipeline as pipeline
+import src.github_ops as github_ops
+import src.state as state_store
+from src.models import PressRelease
+
+STATE_PATH = "state/seen.json"
+
+
+def find_new_releases(releases: list[PressRelease], state: dict) -> list[PressRelease]:
+    return [r for r in releases if state_store.is_new(state, r.url)]
+
+
+def run() -> None:
+    repo_dir = os.getcwd()
+    state = state_store.load_state(STATE_PATH)
+    releases = scraper.fetch_press_releases()
+    new_releases = find_new_releases(releases, state)
+    if not new_releases:
+        return
+
+    style_samples = [
+        open(path, encoding="utf-8").read() for path in sorted(glob.glob("references/*.md"))
+    ]
+    client = anthropic.Anthropic(api_key=os.environ["ANTHROPIC_API_KEY"])
+
+    for release in new_releases:
+        try:
+            article_body = scraper.parse_article_body(scraper.fetch(release.url))
+            draft_markdown = drafter.generate_draft(release, article_body, style_samples, client)
+
+            draft_path = pipeline.draft_filename(release)
+            os.makedirs(os.path.dirname(draft_path), exist_ok=True)
+            with open(draft_path, "w", encoding="utf-8") as f:
+                f.write(pipeline.render_draft_file(release, draft_markdown))
+
+            seen_at = datetime.now(timezone.utc).isoformat()
+            state_store.mark_seen(state, release, seen_at=seen_at)
+            state_store.save_state(STATE_PATH, state)
+            github_ops.commit_and_push_state(
+                repo_dir, STATE_PATH, f"chore: record seen press release: {release.title}"
+            )
+
+            pr_url = github_ops.create_draft_pr(release, draft_path, repo_dir)
+            state_store.set_pr_url(state, release.url, pr_url)
+            state_store.save_state(STATE_PATH, state)
+            github_ops.commit_and_push_state(
+                repo_dir, STATE_PATH, f"chore: record PR link for {release.title}"
+            )
+        except Exception as exc:
+            print(f"Failed to process release {release.url}: {exc}")
