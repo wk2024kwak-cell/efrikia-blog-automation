@@ -19,6 +19,8 @@ def test_build_prompt_includes_release_and_style_samples():
     assert "한국어" in prompt
     assert "그대로 번역" in prompt
     assert "확인되지 않은" in prompt
+    assert "소제목" in prompt
+    assert "요약으로 끝내지" in prompt
 
 
 from types import SimpleNamespace
