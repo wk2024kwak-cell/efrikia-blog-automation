@@ -41,11 +41,12 @@ def run() -> int:
                 release, article_body, style_samples, client, allowed_tags=allowed_tags
             )
             tags, draft_markdown = pipeline.split_tags(draft_markdown)
+            title, draft_markdown = pipeline.split_title(draft_markdown)
 
             draft_path = pipeline.draft_filename(release)
             os.makedirs(os.path.dirname(draft_path), exist_ok=True)
             with open(draft_path, "w", encoding="utf-8") as f:
-                f.write(pipeline.render_draft_file(release, draft_markdown, tags))
+                f.write(pipeline.render_draft_file(release, draft_markdown, tags, title))
 
             seen_at = datetime.now(timezone.utc).isoformat()
             state_store.mark_seen(state, release, seen_at=seen_at)

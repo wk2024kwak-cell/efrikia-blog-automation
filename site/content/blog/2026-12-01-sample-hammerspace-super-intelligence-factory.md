@@ -1,11 +1,11 @@
 ---
+title: "미 국방부 HPC 현대화 프로그램, 왜 Hammerspace를 선택했나"
+tags: ["Hammerspace", "HPC", "데이터 오케스트레이션", "데이터 주권", "고객 사례"]
 source_url: https://hammerspace.com/hammerspace-powers-first-super-intelligence-factory-for-department-of-war/
 source_date: 2026-12-01
+# 손으로 쓴 레이아웃 확인용 샘플이다. 실제 사이트에는 게시되지 않는다 (hugo server -D 로만 보인다).
+draft: true
 ---
-
-> ⚠️ 이 글은 **샘플**입니다. 실제 Claude API 호출 없이 뷰어 화면을 미리 보기 위해 손으로 쓴 예시 초안이며, efrikia 기존 게시물([efrikia.tistory.com/19](https://efrikia.tistory.com/19))의 분량·구조(인사말 → 문제 제기 → 핵심 메커니즘 → 비즈니스 가치 → 마무리 추천)를 참고해 다시 작성했습니다. `ANTHROPIC_API_KEY`로 실제 실행하면 이 자리에 진짜 생성된 초안이 쌓입니다.
-
-# 미 국방부 HPC 현대화 프로그램, 왜 Hammerspace를 선택했나
 
 안녕하세요! 이프리키아테크놀로지입니다.
 
@@ -46,4 +46,11 @@ Hammerspace의 데이터 오케스트레이션 계층은 물리적으로 흩어�
 
 GPU를 많이 사는 것과, 그 GPU를 실제로 쉬지 않게 돌리는 것은 완전히 다른 문제입니다. 이번 Hammerspace의 국방 HPC 현대화 사례는, 데이터 주권과 접근 통제 같은 가장 까다로운 제약 조건 안에서도 그 간극을 메울 수 있다는 걸 보여줍니다. 비슷한 제약을 가진 환경에서 AI 인프라를 고민 중이시라면, 데이터를 옮기는 대신 접근 계층을 재구성하는 이 접근을 눈여겨볼 만합니다.
 
-(샘플 초안 — 실제 수치·계약 조건·세부 아키텍처는 원문 확인 후 작성해야 합니다.)
+## 참고
+
+- [Hammerspace Powers First Super Intelligence Factory for Department of War](https://hammerspace.com/hammerspace-powers-first-super-intelligence-factory-for-department-of-war/) (Hammerspace 보도자료, 2026-12-01)
+
+## 주석
+
+- **데이터 중력(Data Gravity):** 데이터가 많이 쌓인 곳으로 애플리케이션과 서비스가 끌려가는 현상. 데이터가 커질수록 옮기기 어려워집니다.
+- **글로벌 네임스페이스(Global Namespace):** 여러 위치의 스토리지를 사용자에게 하나의 파일 시스템 경로로 보여 주는 구조입니다.

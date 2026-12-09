@@ -14,7 +14,8 @@ def slugify(title: str) -> str:
 
 
 def draft_filename(release: PressRelease) -> str:
-    return f"drafts/{release.date}-{slugify(release.title)}.md"
+    # Hugo가 파일명 앞의 날짜로 게시일과 URL을 정한다 (site/hugo.toml의 [frontmatter]·[permalinks]).
+    return f"site/content/blog/{release.date}-{slugify(release.title)}.md"
 
 
 def load_tags(path: str) -> list[str]:
@@ -35,15 +36,30 @@ def split_tags(draft_markdown: str) -> tuple[list[str], str]:
     return tags, rest.lstrip("\n")
 
 
-def render_draft_file(release: PressRelease, draft_markdown: str, tags: list[str] = ()) -> str:
+def split_title(draft_markdown: str) -> tuple[str | None, str]:
+    """본문 첫 줄의 '# 제목'을 떼어 (제목, 나머지 본문)으로 나눈다. 테마가 front matter의 title로 제목을 그린다."""
+    first_line, _, rest = draft_markdown.partition("\n")
+    if not first_line.startswith("# "):
+        return None, draft_markdown
+    return first_line[2:].strip(), rest.lstrip("\n")
+
+
+def render_draft_file(
+    release: PressRelease,
+    draft_markdown: str,
+    tags: list[str] = (),
+    title: str | None = None,
+) -> str:
+    title_line = f"title: {json.dumps(title or release.title, ensure_ascii=False)}\n"
     tags_line = ""
     if tags:
         tags_line = f"tags: [{', '.join(json.dumps(t, ensure_ascii=False) for t in tags)}]\n"
     return (
         "---\n"
+        f"{title_line}"
+        f"{tags_line}"
         f"source_url: {release.url}\n"
         f"source_date: {release.date}\n"
-        f"{tags_line}"
         "---\n"
         "\n"
         f"{draft_markdown}"

@@ -43,7 +43,7 @@ def test_run_processes_one_new_release_end_to_end(tmp_path, monkeypatch):
     assert state["https://x/release/"]["pr_url"] == "https://github.com/org/repo/pull/1"
     assert mock_commit.call_count == 2
     mock_pr.assert_called_once()
-    assert (tmp_path / "drafts" / "2026-12-01-t.md").exists()
+    assert (tmp_path / "site" / "content" / "blog" / "2026-12-01-t.md").exists()
 
 
 def test_run_continues_after_one_release_fails_to_draft(tmp_path, monkeypatch):
@@ -121,7 +121,7 @@ def test_run_writes_tags_from_draft_into_front_matter(tmp_path, monkeypatch):
     with patch("src.main.scraper.fetch_press_releases", return_value=[release]), \
          patch("src.main.scraper.fetch", return_value="<html></html>"), \
          patch("src.main.scraper.parse_article_body", return_value="본문"), \
-         patch("src.main.drafter.generate_draft", return_value="태그: Hammerspace, HPC\n\n초안") as mock_draft, \
+         patch("src.main.drafter.generate_draft", return_value="태그: Hammerspace, HPC\n\n# 한국어 제목\n\n초안") as mock_draft, \
          patch("src.main.github_ops.commit_and_push_state"), \
          patch("src.main.github_ops.create_draft_pr", return_value="https://github.com/org/repo/pull/3"), \
          patch("src.main.anthropic.Anthropic"):
@@ -129,6 +129,8 @@ def test_run_writes_tags_from_draft_into_front_matter(tmp_path, monkeypatch):
         assert main.run() == 0
 
     assert mock_draft.call_args.kwargs["allowed_tags"] == ["Hammerspace", "HPC"]
-    written = (tmp_path / "drafts" / "2026-12-01-t.md").read_text(encoding="utf-8")
+    written = (tmp_path / "site" / "content" / "blog" / "2026-12-01-t.md").read_text(encoding="utf-8")
+    assert 'title: "한국어 제목"' in written
     assert 'tags: ["Hammerspace", "HPC"]' in written
+    assert "# 한국어 제목" not in written
     assert written.endswith("\n\n초안")

@@ -1,5 +1,5 @@
 from src.models import PressRelease
-from src.pipeline import slugify, draft_filename, render_draft_file, split_tags, load_tags
+from src.pipeline import slugify, draft_filename, render_draft_file, split_tags, split_title, load_tags
 
 RELEASE = PressRelease(
     title="Hammerspace Powers First Super Intelligence Factory!",
@@ -13,14 +13,17 @@ def test_slugify_lowercases_and_strips_punctuation():
     assert slugify(RELEASE.title) == "hammerspace-powers-first-super-intelligence-factory"
 
 
-def test_draft_filename_uses_date_and_slug():
-    assert draft_filename(RELEASE) == "drafts/2026-12-01-hammerspace-powers-first-super-intelligence-factory.md"
+def test_draft_filename_puts_draft_in_hugo_blog_section():
+    assert draft_filename(RELEASE) == (
+        "site/content/blog/2026-12-01-hammerspace-powers-first-super-intelligence-factory.md"
+    )
 
 
-def test_render_draft_file_includes_front_matter_and_body():
+def test_render_draft_file_falls_back_to_release_title():
     rendered = render_draft_file(RELEASE, "초안 본문입니다.")
     assert rendered == (
         "---\n"
+        'title: "Hammerspace Powers First Super Intelligence Factory!"\n'
         "source_url: https://hammerspace.com/release/\n"
         "source_date: 2026-12-01\n"
         "---\n"
@@ -29,17 +32,27 @@ def test_render_draft_file_includes_front_matter_and_body():
     )
 
 
-def test_render_draft_file_writes_tags_when_given():
-    rendered = render_draft_file(RELEASE, "본문", tags=["Hammerspace", "HPC"])
+def test_render_draft_file_writes_title_and_tags_when_given():
+    rendered = render_draft_file(RELEASE, "본문", tags=["Hammerspace", "HPC"], title='국방부가 "선택"한 이유')
     assert rendered == (
         "---\n"
+        'title: "국방부가 \\"선택\\"한 이유"\n'
+        'tags: ["Hammerspace", "HPC"]\n'
         "source_url: https://hammerspace.com/release/\n"
         "source_date: 2026-12-01\n"
-        'tags: ["Hammerspace", "HPC"]\n'
         "---\n"
         "\n"
         "본문"
     )
+
+
+def test_split_title_takes_leading_h1_and_strips_it():
+    assert split_title("# 미 국방부 사례\n\n안녕하세요!") == ("미 국방부 사례", "안녕하세요!")
+
+
+def test_split_title_without_h1_returns_none_and_body_unchanged():
+    body = "안녕하세요!\n## 소제목"
+    assert split_title(body) == (None, body)
 
 
 def test_split_tags_parses_leading_tag_line_and_strips_it():

@@ -1,0 +1,76 @@
+name: Build and deploy blog site
+
+# PR에서는 빌드만 검증하고, main에 머지되면 GitHub Pages로 배포한다.
+# 주의: check-newsroom 워크플로가 GITHUB_TOKEN으로 연 초안 PR에서는 GitHub 정책상
+# pull_request 워크플로가 돌지 않는다. 머지 후 push 배포는 정상 동작한다.
+on:
+  push:
+    branches: [main]
+    paths: ["site/**", ".github/workflows/pages.yml"]
+  pull_request:
+    paths: ["site/**", ".github/workflows/pages.yml"]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: pages-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          submodules: true
+
+      - name: Install pinned Hugo extended
+        run: |
+          set -euo pipefail
+          source site/tools-versions.env
+          archive="hugo_extended_${HUGO_VERSION}_linux-amd64.tar.gz"
+          curl -sSL -o "$RUNNER_TEMP/$archive" \
+            "https://github.com/gohugoio/hugo/releases/download/v${HUGO_VERSION}/${archive}"
+          echo "${HUGO_SHA256}  $RUNNER_TEMP/$archive" | sha256sum -c -
+          mkdir -p "$RUNNER_TEMP/hugo"
+          tar -xzf "$RUNNER_TEMP/$archive" -C "$RUNNER_TEMP/hugo" hugo
+          echo "$RUNNER_TEMP/hugo" >> "$GITHUB_PATH"
+
+      - name: Resolve Pages URL
+        id: pages
+        if: github.event_name != 'pull_request'
+        uses: actions/configure-pages@v5
+
+      - name: Build
+        env:
+          # Pages 설정의 주소(커스텀 도메인 포함). PR 빌드에서는 hugo.toml 값을 쓴다.
+          BASE_URL: ${{ steps.pages.outputs.base_url }}
+        run: |
+          hugo version
+          if [ -n "${BASE_URL}" ]; then
+            hugo --minify --panicOnWarning -s site --baseURL "${BASE_URL%/}/"
+          else
+            hugo --minify --panicOnWarning -s site
+          fi
+
+      - name: Upload Pages artifact
+        if: github.event_name != 'pull_request'
+        uses: actions/upload-pages-artifact@v3
+        with:
+          path: site/public
+
+  deploy:
+    if: github.event_name != 'pull_request' && github.ref == 'refs/heads/main'
+    needs: build
+    runs-on: ubuntu-latest
+    permissions:
+      pages: write
+      id-token: write
+    environment:
+      name: github-pages
+      url: ${{ steps.deployment.outputs.page_url }}
+    steps:
+      - id: deployment
+        uses: actions/deploy-pages@v4
