@@ -104,3 +104,31 @@ def test_main_module_runs_when_executed_as_script(tmp_path, monkeypatch):
             runpy.run_module("src.main", run_name="__main__")
 
     assert exc_info.value.code == 0
+
+
+def test_run_writes_tags_from_draft_into_front_matter(tmp_path, monkeypatch):
+    monkeypatch.chdir(tmp_path)
+    (tmp_path / "state").mkdir()
+    (tmp_path / "state" / "seen.json").write_text("{}", encoding="utf-8")
+    (tmp_path / "references").mkdir()
+    (tmp_path / "references" / "sample.md").write_text("샘플 글", encoding="utf-8")
+    (tmp_path / "data").mkdir()
+    (tmp_path / "data" / "tags.txt").write_text("Hammerspace\nHPC\n", encoding="utf-8")
+    monkeypatch.setenv("ANTHROPIC_API_KEY", "test-key")
+
+    release = main.PressRelease(title="T", url="https://x/release/", date="2026-12-01", excerpt="e")
+
+    with patch("src.main.scraper.fetch_press_releases", return_value=[release]), \
+         patch("src.main.scraper.fetch", return_value="<html></html>"), \
+         patch("src.main.scraper.parse_article_body", return_value="본문"), \
+         patch("src.main.drafter.generate_draft", return_value="태그: Hammerspace, HPC\n\n초안") as mock_draft, \
+         patch("src.main.github_ops.commit_and_push_state"), \
+         patch("src.main.github_ops.create_draft_pr", return_value="https://github.com/org/repo/pull/3"), \
+         patch("src.main.anthropic.Anthropic"):
+
+        assert main.run() == 0
+
+    assert mock_draft.call_args.kwargs["allowed_tags"] == ["Hammerspace", "HPC"]
+    written = (tmp_path / "drafts" / "2026-12-01-t.md").read_text(encoding="utf-8")
+    assert 'tags: ["Hammerspace", "HPC"]' in written
+    assert written.endswith("\n\n초안")

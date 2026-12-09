@@ -12,6 +12,7 @@ import src.state as state_store
 from src.models import PressRelease
 
 STATE_PATH = "state/seen.json"
+TAGS_PATH = "data/tags.txt"
 
 
 def find_new_releases(releases: list[PressRelease], state: dict) -> list[PressRelease]:
@@ -29,18 +30,22 @@ def run() -> int:
     style_samples = [
         open(path, encoding="utf-8").read() for path in sorted(glob.glob("references/*.md"))
     ]
+    allowed_tags = pipeline.load_tags(TAGS_PATH)
     client = anthropic.Anthropic(api_key=os.environ["ANTHROPIC_API_KEY"])
 
     had_failure = False
     for release in new_releases:
         try:
             article_body = scraper.parse_article_body(scraper.fetch(release.url))
-            draft_markdown = drafter.generate_draft(release, article_body, style_samples, client)
+            draft_markdown = drafter.generate_draft(
+                release, article_body, style_samples, client, allowed_tags=allowed_tags
+            )
+            tags, draft_markdown = pipeline.split_tags(draft_markdown)
 
             draft_path = pipeline.draft_filename(release)
             os.makedirs(os.path.dirname(draft_path), exist_ok=True)
             with open(draft_path, "w", encoding="utf-8") as f:
-                f.write(pipeline.render_draft_file(release, draft_markdown))
+                f.write(pipeline.render_draft_file(release, draft_markdown, tags))
 
             seen_at = datetime.now(timezone.utc).isoformat()
             state_store.mark_seen(state, release, seen_at=seen_at)

@@ -39,4 +39,6 @@ Module boundary (see the plan doc for exact signatures): `src/scraper.py` (HTTP 
 
 `scripts/preview_drafts.py` is a standalone, stdlib-only dev tool (no tests, not imported by `src/`) for eyeballing `drafts/*.md` locally — not part of the shipped pipeline.
 
+**Tags**: `data/tags.txt` is the canonical tag list (one per line, `#` comments). `run()` passes it to the prompt, which asks Claude to put `태그: a, b, c` as the draft's first line; `pipeline.split_tags` strips that line and `render_draft_file` writes it as `tags:` in the front matter. The prompt also enforces the writing conventions borrowed from gluesys's tech blog (formal register, `약어(Full Name, 이하 X)` on first use, closing `## 마치며` / `## 참고` / `## 주석` sections; plain bullet glossary instead of `[^1]` footnotes since Tistory rendering is unverified).
+
 `references/*.md` are style exemplars read by `run()` and interpolated into the drafting prompt; `references/sample-1.md` is a placeholder that must be replaced with real efrikia posts before a production run (see `references/README.md`).
