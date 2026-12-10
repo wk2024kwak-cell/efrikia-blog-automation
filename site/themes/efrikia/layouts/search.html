@@ -1,0 +1,21 @@
+{{ define "main" }}
+<header class="page-head">
+  <div class="wrap narrow">
+    <h1>{{ .Title }}</h1>
+    <form class="search-form" role="search" onsubmit="return false">
+      <label class="sr-only" for="search-q">검색어</label>
+      <input id="search-q" type="search" placeholder="제목, 본문, 태그에서 찾습니다" autocomplete="off" autofocus>
+    </form>
+  </div>
+</header>
+<div class="wrap narrow">
+  <p id="search-status" class="page-sub" aria-live="polite"></p>
+  <ol id="search-results" class="search-results"></ol>
+</div>
+{{ end }}
+
+{{ define "scripts" }}
+{{- $index := (site.Home.OutputFormats.Get "json").RelPermalink }}
+{{- $js := resources.Get "js/search.js" | js.Build (dict "minify" true) | fingerprint }}
+<script src="{{ $js.RelPermalink }}" integrity="{{ $js.Data.Integrity }}" data-index="{{ $index }}" defer></script>
+{{ end }}

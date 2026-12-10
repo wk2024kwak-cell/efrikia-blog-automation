@@ -1,0 +1,8 @@
+{{- $name := .Params.author | default site.Params.author }}
+<section class="author-card" aria-label="작성자">
+  <div class="avatar" aria-hidden="true">{{ substr $name 0 1 }}</div>
+  <div>
+    <div class="author-name">{{ $name }}</div>
+    <p>{{ .Params.authorBio | default site.Params.authorBio }}</p>
+  </div>
+</section>

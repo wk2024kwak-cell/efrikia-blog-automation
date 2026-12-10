@@ -1,0 +1,74 @@
+{{ define "main" }}
+{{- $cover := .Params.cover | default site.Params.defaultCover }}
+{{- $hasToc := gt (len .Fragments.Identifiers) 0 }}
+<header class="post-hero" style="{{ printf "--cover: url(%q)" ($cover | relURL) | safeCSS }}">
+  <div class="wrap post-hero-in">
+    <nav class="crumbs" aria-label="위치">
+      <a href="{{ "/" | relURL }}">홈</a><span aria-hidden="true">›</span>
+      {{- with .Parent }}<a href="{{ .RelPermalink }}">{{ .LinkTitle }}</a>{{ end }}
+    </nav>
+    <h1>{{ .Title }}{{ if .Draft }} <span class="badge">초안</span>{{ end }}</h1>
+    <p class="post-meta">
+      <time datetime="{{ .Date.Format "2006-01-02" }}">{{ .Date | time.Format ":date_long" }}</time>
+      <span>{{ .ReadingTime }}분 분량</span>
+      <span>{{ .Params.author | default site.Params.author }}</span>
+    </p>
+  </div>
+</header>
+
+<div class="wrap post-layout{{ if $hasToc }} has-toc{{ end }}">
+  <article class="post">
+    {{- if $hasToc }}
+    <details class="toc toc-inline">
+      <summary>목차</summary>
+      {{ .TableOfContents }}
+    </details>
+    {{- end }}
+    {{- partial "series-box.html" . }}
+    <div class="prose">
+      {{ .Content }}
+    </div>
+    {{- partial "tag-chips.html" . }}
+    {{- with .Params.source_url }}
+    <p class="source-note">원문: <a href="{{ . }}" rel="noopener">{{ . }}</a></p>
+    {{- end }}
+    {{- partial "author-card.html" . }}
+  </article>
+  {{- if $hasToc }}
+  <aside class="toc toc-side" aria-label="목차">
+    <div class="toc-title">목차</div>
+    {{ .TableOfContents }}
+  </aside>
+  {{- end }}
+</div>
+
+<div class="wrap">
+  {{- /* 섹션 안에서 날짜 기준: older = 이전 글, newer = 다음 글 */}}
+  {{- $older := "" }}{{ $newer := "" }}
+  {{- $list := .CurrentSection.RegularPages.ByDate }}
+  {{- range $i, $p := $list }}
+    {{- if eq $p.RelPermalink $.RelPermalink }}
+      {{- if gt $i 0 }}{{ $older = index $list (sub $i 1) }}{{ end }}
+      {{- if lt (add $i 1) (len $list) }}{{ $newer = index $list (add $i 1) }}{{ end }}
+    {{- end }}
+  {{- end }}
+  {{- if or $older $newer }}
+  <nav class="post-nav" aria-label="이전 글과 다음 글">
+    {{- with $older }}<a class="prev" href="{{ .RelPermalink }}"><span>이전 글</span>{{ .Title }}</a>{{ else }}<span></span>{{ end }}
+    {{- with $newer }}<a class="next" href="{{ .RelPermalink }}"><span>다음 글</span>{{ .Title }}</a>{{ end }}
+  </nav>
+  {{- end }}
+
+  {{- $related := first 3 (site.RegularPages.Related .) }}
+  {{- with $related }}
+  <section class="related">
+    <h2 class="section-title">함께 읽으면 좋은 글</h2>
+    <div class="card-grid">
+      {{- range . }}{{ partial "post-card.html" . }}{{ end }}
+    </div>
+  </section>
+  {{- end }}
+</div>
+
+{{- partial "cta.html" . }}
+{{ end }}

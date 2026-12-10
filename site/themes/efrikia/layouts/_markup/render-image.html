@@ -1,0 +1,12 @@
+{{- /*
+  단독 문단의 이미지(.IsBlock)는 <figure>로 감싸고 title을 캡션으로 쓴다:
+    ![대체 텍스트](/images/x.png "그림 1. 캡션")
+  본문 폭보다 큰 이미지는 main.js가 클릭 확대를 붙인다.
+*/ -}}
+{{- $img := printf `<img src="%s" alt="%s" loading="lazy">` (.Destination | safeURL) .PlainText }}
+{{- if .IsBlock }}
+<figure class="post-figure">
+  {{ $img | safeHTML }}
+  {{- with .Title }}<figcaption>{{ . }}</figcaption>{{ end }}
+</figure>
+{{- else }}{{ $img | safeHTML }}{{ end }}

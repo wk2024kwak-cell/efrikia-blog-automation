@@ -1,0 +1,20 @@
+{{- /* 카드 격자 + 페이지 번호. 컨텍스트: dict "pages" <페이지 목록> "page" <현재 페이지> */ -}}
+{{- $pager := .page.Paginate .pages }}
+{{- if $pager.Pages }}
+<div class="card-grid">
+  {{- range $pager.Pages }}
+  {{- partial "post-card.html" . }}
+  {{- end }}
+</div>
+{{- else }}
+<p class="empty">아직 게시된 글이 없습니다.</p>
+{{- end }}
+{{- if gt $pager.TotalPages 1 }}
+<nav class="pager" aria-label="페이지">
+  {{- with $pager.Prev }}<a href="{{ .URL }}">← 이전</a>{{ end }}
+  {{- range $pager.Pagers }}
+  <a href="{{ .URL }}"{{ if eq . $pager }} aria-current="page"{{ end }}>{{ .PageNumber }}</a>
+  {{- end }}
+  {{- with $pager.Next }}<a href="{{ .URL }}">다음 →</a>{{ end }}
+</nav>
+{{- end }}

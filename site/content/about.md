@@ -1,8 +1,5 @@
 ---
 title: "소개"
-ShowToc: false
-ShowReadingTime: false
-ShowBreadCrumbs: false
 ---
 
 <!-- TODO: 회사 소개 문구를 확정해 교체하세요. -->

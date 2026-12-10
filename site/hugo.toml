@@ -1,17 +1,21 @@
-# efrikia 기술 블로그 (Hugo + PaperMod)
+# efrikia 기술 블로그 (Hugo + 자체 테마 site/themes/efrikia)
 #
 # baseURL은 로컬 미리보기용 값이다. GitHub Pages 배포 때는 워크플로가
 # actions/configure-pages의 주소(커스텀 도메인 포함)로 --baseURL을 덮어쓰므로,
 # 도메인을 바꿀 때 이 파일을 고칠 필요는 없다.
 baseURL = "http://localhost:1313/"
 locale = "ko"
-# 단일 언어 사이트지만 기본 언어 키를 ko로 두어야 <html lang="ko">와 테마 번역(i18n/ko)이 적용된다.
+# 단일 언어 사이트지만 기본 언어 키를 ko로 두어야 <html lang="ko">와 한국어 날짜 형식이 적용된다.
 defaultContentLanguage = "ko"
 title = "이프리키아테크놀로지 기술 블로그"
-theme = "PaperMod"
+theme = "efrikia"
 timeZone = "Asia/Seoul"
 enableRobotsTXT = true
 disablePathToLower = true
+# 한국어 본문의 읽는 시간·요약 길이를 글자 수 기준으로 계산한다.
+hasCJKLanguage = true
+# 태그 이름(pNFS 등)을 자동으로 대문자화하지 않는다.
+capitalizeListTitles = false
 
 # 새 글은 front matter에 date를 넣지 않는다. 게시일과 URL slug는 파일명
 # (site/content/blog/YYYY-MM-DD-slug.md)에서 온다. src/pipeline.py:draft_filename 참고.
@@ -23,71 +27,76 @@ blog = "/blog/:year/:month/:day/:slugorfilename/"
 
 [taxonomies]
 tag = "tags"
+# 글 front matter에 series: ["시리즈 이름"] 을 넣으면 글 상단에 시리즈 목록 박스가 나온다.
+series = "series"
 
 [pagination]
-pagerSize = 10
+pagerSize = 12
 
 [markup.goldmark.renderer]
 # 초안에 HTML(표, 캡션 등)이 섞여도 그대로 렌더링한다.
 unsafe = true
 
+[markup.goldmark.parser]
+# 단독 문단의 이미지를 블록으로 넘겨 render-image 훅이 <figure>+캡션으로 그린다.
+wrapStandAloneImageWithinParagraph = false
+
+[markup.goldmark.parser.attribute]
+title = true
+
 [markup.highlight]
+# 클래스 방식: 색은 테마 CSS(assets/css/syntax.css)가 정한다.
 noClasses = false
 
 [markup.tableOfContents]
 startLevel = 2
 endLevel = 3
+ordered = false
+
+# 관련 글: 태그가 겹칠수록, 같은 해일수록 가깝다.
+[related]
+includeNewer = true
+threshold = 50
+toLower = true
+  [[related.indices]]
+  name = "tags"
+  weight = 100
+  [[related.indices]]
+  name = "date"
+  weight = 10
+  pattern = "2006"
 
 [outputs]
-# JSON은 PaperMod 검색 페이지(content/search.md)가 쓰는 색인이다.
-home = ["HTML", "RSS", "JSON"]
+# JSON은 검색 페이지(content/search.md)가 쓰는 색인이다.
+home = ["html", "rss", "json"]
+section = ["html", "rss"]
+taxonomy = ["html"]
+term = ["html", "rss"]
 
 [params]
 description = "Hammerspace 공식 파트너 (주)이프리키아테크놀로지가 전하는 데이터 오케스트레이션·AI 인프라 이야기"
+# 글에 author가 없을 때 쓰는 작성자.
 author = "이프리키아테크놀로지"
-defaultTheme = "auto"
-ShowReadingTime = true
-ShowToc = true
-TocOpen = false
-ShowCodeCopyButtons = true
-ShowBreadCrumbs = true
-ShowPostNavLinks = true
-ShowShareButtons = false
-ShowRssButtonInSectionTermList = true
-mainSections = ["blog"]
-# 티스토리 블로그 주소. 소개 페이지와 푸터 링크에 쓴다.
+authorBio = "Hammerspace 공식 파트너로 데이터 오케스트레이션과 AI·HPC 스토리지 인프라를 구축합니다."
+# 글에 cover가 없을 때 쓰는 커버·썸네일. 글마다 바꾸려면 front matter에 cover: "/images/<파일>" (site/static/images/).
+defaultCover = "/images/cover-default.svg"
+heroTitle = "데이터가 있는 곳 어디서나,<br>AI가 바로 쓰도록"
+heroText = "Hammerspace 소식과 데이터 오케스트레이션, AI·HPC 스토리지 기술을 한국 시장의 관점으로 정리합니다."
 tistoryURL = "https://efrikia.tistory.com/"
+# TODO: 도입 문의 페이지(또는 mailto:) 주소. 비어 있으면 CTA 버튼은 소개 페이지로 간다.
+contactURL = ""
 
-[params.homeInfoParams]
-Title = "이프리키아테크놀로지 기술 블로그"
-Content = "Hammerspace 소식과 데이터 오케스트레이션, AI·HPC 스토리지 기술을 한국 시장의 관점으로 정리합니다."
-
-[params.fuseOpts]
-isCaseSensitive = false
-shouldSort = true
-threshold = 0.4
-keys = ["title", "summary", "content"]
-
-[[menu.main]]
-identifier = "blog"
+[[menus.main]]
 name = "글 목록"
-url = "/blog/"
+pageRef = "/blog"
 weight = 10
 
-[[menu.main]]
-identifier = "tags"
+[[menus.main]]
 name = "태그"
-url = "/tags/"
+pageRef = "/tags"
 weight = 20
 
-[[menu.main]]
-identifier = "search"
-name = "검색"
-url = "/search/"
-weight = 30
-
-[[menu.main]]
-identifier = "about"
+[[menus.main]]
 name = "소개"
-url = "/about/"
-weight = 40
+pageRef = "/about"
+weight = 30

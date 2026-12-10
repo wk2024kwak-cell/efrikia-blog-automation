@@ -1,0 +1,11 @@
+{{ define "main" }}
+<header class="page-head">
+  <div class="wrap">
+    <h1>{{ .Title }}</h1>
+    <p class="page-sub">전체 {{ len .RegularPages }}편</p>
+  </div>
+</header>
+<div class="wrap">
+  {{- partial "card-grid.html" (dict "pages" .RegularPages.ByDate.Reverse "page" .) }}
+</div>
+{{ end }}

@@ -1,0 +1,14 @@
+{{ define "main" }}
+<header class="page-head">
+  <div class="wrap">
+    <p class="page-kicker">{{ with .Parent }}<a href="{{ .RelPermalink }}">{{ .Title }}</a>{{ end }}</p>
+    <h1>{{ if eq .Data.Plural "tags" }}#{{ end }}{{ .Title }}</h1>
+    <p class="page-sub">{{ len .Pages }}편</p>
+  </div>
+</header>
+<div class="wrap">
+  {{- $pages := .Pages.ByDate.Reverse }}
+  {{- if eq .Data.Plural "series" }}{{ $pages = .Pages.ByDate }}{{ end }}
+  {{- partial "card-grid.html" (dict "pages" $pages "page" .) }}
+</div>
+{{ end }}

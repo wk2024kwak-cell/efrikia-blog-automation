@@ -1,0 +1,24 @@
+{{- /* front matter의 series: ["이름"]으로 묶인 글을 게시 순서대로 보여 준다. */ -}}
+{{- $current := . }}
+{{- with .GetTerms "series" }}
+{{- $series := index . 0 }}
+{{- $pages := $series.Pages.ByDate }}
+<aside class="series-box" aria-label="시리즈">
+  <div class="series-head">
+    <span class="series-label">시리즈</span>
+    <a href="{{ $series.RelPermalink }}">{{ $series.LinkTitle }}</a>
+    <span class="series-count">{{ len $pages }}편</span>
+  </div>
+  <ol>
+    {{- range $pages }}
+    <li>
+      {{- if eq .RelPermalink $current.RelPermalink }}
+      <strong aria-current="page">{{ .Title }}</strong>
+      {{- else }}
+      <a href="{{ .RelPermalink }}">{{ .Title }}</a>
+      {{- end }}
+    </li>
+    {{- end }}
+  </ol>
+</aside>
+{{- end }}

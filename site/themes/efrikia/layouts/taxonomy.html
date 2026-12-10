@@ -1,0 +1,15 @@
+{{ define "main" }}
+<header class="page-head">
+  <div class="wrap">
+    <h1>{{ .Title }}</h1>
+    <p class="page-sub">{{ len .Data.Terms }}개</p>
+  </div>
+</header>
+<div class="wrap">
+  <ul class="term-cloud">
+    {{- range .Data.Terms.Alphabetical }}
+    <li><a href="{{ .Page.RelPermalink }}">#{{ .Page.LinkTitle }} <span>{{ .Count }}</span></a></li>
+    {{- end }}
+  </ul>
+</div>
+{{ end }}

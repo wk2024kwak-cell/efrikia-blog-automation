@@ -1,0 +1,27 @@
+{{ define "main" }}
+<section class="hero">
+  <div class="wrap hero-in">
+    <h1>{{ site.Params.heroTitle | default site.Title | safeHTML }}</h1>
+    <p>{{ site.Params.heroText }}</p>
+    <form class="hero-search" action="{{ "search/" | relURL }}" role="search">
+      <label class="sr-only" for="hero-q">검색어</label>
+      <input id="hero-q" name="q" type="search" placeholder="궁금한 기술이나 제품을 검색해 보세요" autocomplete="off">
+      <button type="submit">검색</button>
+    </form>
+  </div>
+</section>
+
+<div class="wrap">
+  {{- with site.Taxonomies.tags.ByCount }}
+  <nav class="featured-tags" aria-label="주요 태그">
+    {{- range first 10 . }}
+    <a href="{{ .Page.RelPermalink }}">#{{ .Page.LinkTitle }}</a>
+    {{- end }}
+  </nav>
+  {{- end }}
+
+  <h2 class="section-title">최신 글</h2>
+  {{- $posts := (where site.RegularPages "Section" "blog").ByDate.Reverse }}
+  {{- partial "card-grid.html" (dict "pages" $posts "page" .) }}
+</div>
+{{ end }}

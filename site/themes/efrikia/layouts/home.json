@@ -1,0 +1,13 @@
+{{- /* 검색 색인. search.js가 읽는다. */ -}}
+{{- $items := slice }}
+{{- range (where site.RegularPages "Section" "blog").ByDate.Reverse }}
+{{- $items = $items | append (dict
+  "title" .Title
+  "url" .RelPermalink
+  "date" (.Date | time.Format ":date_long")
+  "tags" (.Params.tags | default slice)
+  "summary" (.Description | default (.Summary | plainify) | truncate 160)
+  "content" (.Plain | truncate 4000)
+) }}
+{{- end }}
+{{- $items | jsonify }}
