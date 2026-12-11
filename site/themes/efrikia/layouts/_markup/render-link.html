@@ -1,8 +1,14 @@
 {{- /*
-  본문 링크. Hugo 0.172.0 내장 링크 훅(tpl/tplimpl/embedded/templates/_markup/render-link.html,
-  Apache-2.0)과 같은 흐름이다: "#앵커", 콘텐츠 경로(/blog/2026-12-10-slug.md → 실제 글 주소),
-  페이지·전역 리소스를 먼저 찾고, javascript: 같은 위험한 스킴은 막는다.
-  달라진 점은 하나다. 페이지·리소스를 찾지 못한 "/"로 시작하는 사이트 안 경로(/index.xml 등)에
+  Copyright The Hugo Authors.
+  Licensed under the Apache License, Version 2.0: see LICENSES/Apache-2.0-Hugo.txt
+  and THIRD_PARTY_NOTICES.md at the repository root.
+  Derived from Hugo v0.172.0 tpl/tplimpl/embedded/templates/_markup/render-link.html.
+  Modified in this repository: added this header comment, and paths that resolve to no
+  page or resource now go through _partials/site-url.html (the "else" branch below).
+
+  본문 링크. Hugo 내장 링크 훅과 같은 흐름이다: "#앵커", 콘텐츠 경로(/blog/2026-12-10-slug.md →
+  실제 글 주소), 페이지·전역 리소스를 먼저 찾고, javascript: 같은 위험한 스킴은 막는다.
+  동작상 달라진 점은 하나다. 페이지·리소스를 찾지 못한 "/"로 시작하는 사이트 안 경로(/index.xml 등)에
   baseURL의 하위 경로를 붙인다(_partials/site-url.html 참고).
 */ -}}
 {{- $u := urls.Parse .Destination -}}
