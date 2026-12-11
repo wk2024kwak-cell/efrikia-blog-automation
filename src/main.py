@@ -22,10 +22,15 @@ def find_new_releases(releases: list[PressRelease], state: dict) -> list[PressRe
 def run() -> int:
     repo_dir = os.getcwd()
     state = state_store.load_state(STATE_PATH)
-    releases = scraper.fetch_press_releases()
+    releases, skipped_cards = scraper.fetch_press_releases()
+    # A skipped listing card means the page changed in a way we can't parse;
+    # fail the run so it shows red instead of a silent green no-op.
+    had_failure = skipped_cards > 0
+    if had_failure:
+        print(f"Skipped {skipped_cards} unparseable press release card(s) on the listing page")
     new_releases = find_new_releases(releases, state)
     if not new_releases:
-        return 0
+        return 1 if had_failure else 0
 
     style_samples = [
         open(path, encoding="utf-8").read() for path in sorted(glob.glob("references/*.md"))
@@ -33,7 +38,6 @@ def run() -> int:
     allowed_tags = pipeline.load_tags(TAGS_PATH)
     client = anthropic.Anthropic(api_key=os.environ["ANTHROPIC_API_KEY"])
 
-    had_failure = False
     for release in new_releases:
         try:
             article_body = scraper.parse_article_body(scraper.fetch(release.url))
