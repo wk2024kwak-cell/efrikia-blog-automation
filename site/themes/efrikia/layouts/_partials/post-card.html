@@ -2,7 +2,7 @@
 {{- $cover := .Params.cover | default site.Params.defaultCover }}
 <article class="card">
   <a class="card-thumb" href="{{ .RelPermalink }}" tabindex="-1" aria-hidden="true">
-    <img src="{{ $cover | relURL }}" alt="" loading="lazy">
+    <img src="{{ partial "site-url.html" $cover }}" alt="" loading="lazy">
   </a>
   <div class="card-body">
     {{- with .GetTerms "tags" }}

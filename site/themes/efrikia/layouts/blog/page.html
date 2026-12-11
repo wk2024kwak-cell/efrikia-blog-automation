@@ -1,10 +1,10 @@
 {{ define "main" }}
 {{- $cover := .Params.cover | default site.Params.defaultCover }}
 {{- $hasToc := gt (len .Fragments.Identifiers) 0 }}
-<header class="post-hero" style="{{ printf "--cover: url(%q)" ($cover | relURL) | safeCSS }}">
+<header class="post-hero" style="{{ printf "--cover: url(%q)" (partial "site-url.html" $cover) | safeCSS }}">
   <div class="wrap post-hero-in">
     <nav class="crumbs" aria-label="위치">
-      <a href="{{ "/" | relURL }}">홈</a><span aria-hidden="true">›</span>
+      <a href="{{ site.Home.RelPermalink }}">홈</a><span aria-hidden="true">›</span>
       {{- with .Parent }}<a href="{{ .RelPermalink }}">{{ .LinkTitle }}</a>{{ end }}
     </nav>
     <h1>{{ .Title }}{{ if .Draft }} <span class="badge">초안</span>{{ end }}</h1>
