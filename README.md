@@ -43,7 +43,7 @@ Hugo를 올릴 때는 `hugo -s site --panicOnWarning`으로 경고 없이 빌드
 | 필드 | 설명 |
 | --- | --- |
 | `title`, `tags` | 파이프라인이 자동으로 넣는다. 태그는 `data/tags.txt`의 대표 태그를 쓴다. |
-| `cover` | 커버 배너·목록 썸네일 이미지. 예: `cover: "/images/hpc-cover.jpg"` (`site/static/images/`에 파일 추가). 없으면 기본 커버를 쓴다. 가로 1440px 이상, 16:10 안팎의 가로로 긴 이미지가 어울린다. |
+| `cover` | 커버 배너·목록 썸네일 이미지. 예: `cover: "/images/hpc-cover.jpg"` (`site/static/images/`에 파일 추가). 없으면 기본 커버를 쓴다. 가로 1440px 이상, 16:10 안팎의 가로로 긴 이미지가 어울린다. 링크 공유 미리보기에도 쓰이므로 SVG가 아닌 PNG·JPG로 넣는다(cover가 없으면 `cover-default.png`). |
 | `series` | 연재 묶음. 예: `series: ["Hammerspace 기초"]`. 같은 시리즈의 글 목록 상자가 글 위에 나온다. |
 | `description` | 목록·검색·공유 미리보기에 쓸 한 줄 요약(선택). 없으면 본문 앞부분을 쓴다. |
 | `author` | 작성자(선택). 없으면 회사 이름. |

@@ -11,7 +11,8 @@
 {{- if .Draft }}<meta name="robots" content="noindex">{{ end }}
 
 {{- /* 링크 공유 미리보기 */}}
-{{- $cover := .Params.cover | default site.Params.defaultCover }}
+{{- /* SVG는 카카오톡·페이스북 미리보기가 지원하지 않으므로 기본값은 PNG(shareImage)를 쓴다. */}}
+{{- $cover := .Params.cover | default site.Params.shareImage }}
 <meta property="og:site_name" content="{{ site.Title }}">
 <meta property="og:title" content="{{ cond .IsHome site.Title .Title }}">
 <meta property="og:description" content="{{ $desc }}">
