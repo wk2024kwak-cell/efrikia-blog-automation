@@ -55,6 +55,7 @@ Hugo를 올릴 때는 `hugo -s site --panicOnWarning`으로 경고 없이 빌드
 ## 운영 흐름
 
 1. 매일 한 번 GitHub Actions(`check-newsroom.yml`)가 Hammerspace 뉴스룸을 확인한다.
+   - 날짜나 요소를 읽지 못한 카드가 있으면 경고(`Skipping press release card ...`)를 남기고 실행이 실패로 끝난다. 그 카드는 `state/seen.json`에 기록되지 않으므로 `src/scraper.py`의 날짜 형식(`_DATE_FORMATS`)이나 셀렉터를 고칠 때까지 매일 실패한다.
 2. 신규 보도자료가 있으면 보도자료마다 별도 PR을 만든다. 초안은 `site/content/blog/YYYY-MM-DD-slug.md`에 들어간다.
 3. PR에서 검토 체크리스트대로 수정한다.
    - 로컬에서 PR 브랜치를 체크아웃하고 `hugo server -s site`로 실제 모양을 확인할 수 있다.
