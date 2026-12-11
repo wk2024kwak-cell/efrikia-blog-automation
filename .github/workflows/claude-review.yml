@@ -1,0 +1,40 @@
+name: Claude Code Review
+
+# 사람이 연 PR(또는 사람이 커밋을 push한 PR)에서 Claude가 리뷰 코멘트를 남긴다.
+# 주의: check-newsroom.yml이 GITHUB_TOKEN으로 연 초안 PR에서는 GitHub 정책상 이 워크플로가 돌지 않는다.
+on:
+  pull_request:
+    types: [opened, synchronize, ready_for_review]
+
+concurrency:
+  group: claude-review-${{ github.event.pull_request.number }}
+  cancel-in-progress: true
+
+jobs:
+  review:
+    if: github.event.pull_request.draft == false
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      pull-requests: write
+      id-token: write
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 1
+      - uses: anthropics/claude-code-action@v1
+        with:
+          claude_code_oauth_token: ${{ secrets.CLAUDE_CODE_OAUTH_TOKEN }}
+          prompt: |
+            REPO: ${{ github.repository }}
+            PR NUMBER: ${{ github.event.pull_request.number }}
+
+            이 PR을 CLAUDE.md와 .claude/agents/code-reviewer.md의 점검 항목 기준으로 리뷰하라.
+            - src/, tests/ 변경: 상태 장부 순서, 보도자료별 실패 격리와 종료 코드, drafter 응답 처리,
+              create_draft_pr의 finally, front matter에 date 미기재, 테스트의 mock 사용과 누락 여부
+            - site/ 변경: reference/tech-blog 복사 여부, Hugo 레이아웃 규칙
+            - site/content/blog/*.md 초안: 태그가 data/tags.txt에 있는지, 마치며/참고/주석 섹션,
+              약어 표기 규칙, 원문에 없는 사실 추가 여부
+            문제 있는 라인에는 인라인 코멘트를, 마지막에 [필수]/[권장]/[참고]로 나눈 요약 코멘트를 한국어로 남겨라.
+          claude_args: |
+            --allowedTools "mcp__github_inline_comment__create_inline_comment,Bash(gh pr comment:*),Bash(gh pr diff:*),Bash(gh pr view:*)"
