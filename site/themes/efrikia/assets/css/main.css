@@ -104,7 +104,8 @@ img { max-width: 100%; height: auto; }
 .hero {
   background:
     linear-gradient(90deg, rgba(11, 37, 69, .96) 0%, rgba(11, 37, 69, .75) 55%, rgba(11, 37, 69, .25) 100%),
-    url("/images/cover-default.svg") right center / cover no-repeat var(--brand-deep);
+    /* CSS 파일(css/site.min.*.css) 기준 상대 경로: 하위 경로 배포에서도 깨지지 않는다. */
+    url("../images/cover-default.svg") right center / cover no-repeat var(--brand-deep);
   color: var(--on-brand);
 }
 .hero-in { padding: 76px 24px 84px; }

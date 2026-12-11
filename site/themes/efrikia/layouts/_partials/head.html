@@ -18,7 +18,7 @@
 <meta property="og:description" content="{{ $desc }}">
 <meta property="og:url" content="{{ .Permalink }}">
 <meta property="og:type" content="{{ cond .IsPage "article" "website" }}">
-<meta property="og:image" content="{{ $cover | absURL }}">
+<meta property="og:image" content="{{ partial "site-url.html" $cover | absURL }}">
 <meta property="og:locale" content="ko_KR">
 {{- if .IsPage }}
 <meta property="article:published_time" content="{{ .Date.Format "2006-01-02T15:04:05Z07:00" }}">

@@ -1,0 +1,35 @@
+{{- /*
+  본문 링크. Hugo 0.172.0 내장 링크 훅(tpl/tplimpl/embedded/templates/_markup/render-link.html,
+  Apache-2.0)과 같은 흐름이다: "#앵커", 콘텐츠 경로(/blog/2026-12-10-slug.md → 실제 글 주소),
+  페이지·전역 리소스를 먼저 찾고, javascript: 같은 위험한 스킴은 막는다.
+  달라진 점은 하나다. 페이지·리소스를 찾지 못한 "/"로 시작하는 사이트 안 경로(/index.xml 등)에
+  baseURL의 하위 경로를 붙인다(_partials/site-url.html 참고).
+*/ -}}
+{{- $u := urls.Parse .Destination -}}
+{{- $href := $u.String -}}
+{{- if strings.HasPrefix .Destination "#" -}}
+	{{- $href = printf "%s#%s" .PageInner.RelPermalink $u.EscapedFragment -}}
+{{- else if and $href (not $u.IsAbs) -}}
+	{{- $path := strings.TrimPrefix "./" $u.Path -}}
+	{{- with or
+		($.PageInner.GetPage $path)
+		($.PageInner.Resources.Get $path)
+		(resources.Get $path)
+	-}}
+		{{- $href = .RelPermalink -}}
+		{{- with $u.RawQuery -}}
+			{{- $href = printf "%s?%s" $href . -}}
+		{{- end -}}
+		{{- with $u.EscapedFragment -}}
+			{{- $href = printf "%s#%s" $href . -}}
+		{{- end -}}
+	{{- else -}}
+		{{- $href = partial "site-url.html" $href -}}
+	{{- end -}}
+{{- else if $u.IsAbs -}}
+	{{- if not (eq $u.Scheme "javascript" "vbscript" "file" "data") -}}
+		{{- $href = $href | safeURL -}}
+	{{- end -}}
+{{- end -}}
+<a href="{{ $href }}" {{- with .Title }} title="{{ . }}" {{- end }}>{{ .Text }}</a>
+{{- /**/ -}}

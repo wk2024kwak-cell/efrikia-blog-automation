@@ -1,0 +1,13 @@
+{{- /*
+  사이트 안 경로를 baseURL의 하위 경로까지 붙인 상대 URL로 바꾼다.
+    "/images/x.png" → 도메인 최상위 배포면 "/images/x.png",
+                      https://<계정>.github.io/<저장소>/ 배포면 "/<저장소>/images/x.png"
+  relURL·absURL은 "/"로 시작하는 입력을 호스트 최상위 경로로 보고 하위 경로를 붙이지 않으므로,
+  앞의 "/"를 떼고 넘긴다. 외부 URL(https://, //), 앵커(#...), 상대 경로는 그대로 돌려준다.
+  절대 URL이 필요하면 결과에 absURL을 한 번 더 건다.
+*/ -}}
+{{- $u := string . -}}
+{{- if and (hasPrefix $u "/") (not (hasPrefix $u "//")) -}}
+  {{- $u = strings.TrimPrefix "/" $u | relURL -}}
+{{- end -}}
+{{- return $u -}}
