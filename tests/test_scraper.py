@@ -49,12 +49,26 @@ def test_parse_press_releases_skips_card_missing_an_expected_element():
     }
 
 
-def test_parse_press_releases_raises_on_unexpected_date_format():
+def test_parse_press_releases_skips_card_with_unexpected_date_format_and_warns(capsys):
     bad_html = LISTING_HTML.replace("December 1, 2026", "2026/12/01")
-    import pytest
 
-    with pytest.raises(ValueError):
-        parse_press_releases(bad_html)
+    releases = parse_press_releases(bad_html)
+
+    assert [r.url for r in releases] == ["https://hammerspace.com/release-two/"]
+    assert releases[0].date == "2026-11-23"
+    out = capsys.readouterr().out
+    assert "2026/12/01" in out
+    assert "https://hammerspace.com/release-one/" in out
+
+
+def test_parse_press_releases_accepts_abbreviated_month():
+    abbreviated_html = LISTING_HTML.replace("December 1, 2026", "Dec 1, 2026").replace(
+        "November 23, 2026", "Nov. 23, 2026"
+    )
+
+    releases = parse_press_releases(abbreviated_html)
+
+    assert [r.date for r in releases] == ["2026-12-01", "2026-11-23"]
 
 
 ARTICLE_HTML = """

@@ -5,6 +5,19 @@ from bs4 import BeautifulSoup
 
 from src.models import PressRelease
 
+# "December 1, 2026", "Dec 1, 2026", "Dec. 1, 2026"
+_DATE_FORMATS = ("%B %d, %Y", "%b %d, %Y")
+
+
+def _parse_date(date_text: str) -> str | None:
+    normalized = date_text.replace(".", "")
+    for fmt in _DATE_FORMATS:
+        try:
+            return datetime.strptime(normalized, fmt).strftime("%Y-%m-%d")
+        except ValueError:
+            continue
+    return None
+
 
 def parse_press_releases(html: str) -> list[PressRelease]:
     soup = BeautifulSoup(html, "html.parser")
@@ -17,7 +30,13 @@ def parse_press_releases(html: str) -> list[PressRelease]:
             print("Skipping press release card missing an expected element")
             continue
         date_text = date_el.get_text(strip=True)
-        date_iso = datetime.strptime(date_text, "%B %d, %Y").strftime("%Y-%m-%d")
+        date_iso = _parse_date(date_text)
+        if date_iso is None:
+            print(
+                f"Skipping press release card with unrecognized date {date_text!r}: "
+                f"{link_el.get('href', '')}"
+            )
+            continue
         releases.append(
             PressRelease(
                 title=link_el.get_text(strip=True),

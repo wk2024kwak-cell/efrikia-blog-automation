@@ -26,7 +26,7 @@
 - 스크래핑 결과가 0건(페이지 구조 변경 등)일 때 파이프라인이 크래시 없이 조용히 종료하는가 — Task 1, Task 6.
 - 보도자료 1건 처리 중 예외(Anthropic API 오류, 네트워크 오류, git/gh 실패)가 발생해도 나머지 건 처리가 계속되고, 실패한 건은 상태에 기록되지 않아 다음 실행에 재시도되는가 — Task 6.
 - 이미 상태 파일에 있는 URL은 다시 초안화/PR 생성되지 않는가(중복 PR 금지) — Task 2, Task 6.
-- 목록 페이지의 날짜 형식("Month D, YYYY")이 예상과 다르면 명확한 예외로 실패하는가(조용히 잘못된 날짜를 쓰지 않는가) — Task 1.
+- 목록 페이지의 날짜 형식("Month D, YYYY" 또는 약어 월 "Mon D, YYYY"/"Mon. D, YYYY")이 예상과 다른 카드는 그 카드만 건너뛰고 날짜 문자열과 URL을 담은 경고를 출력하는가(조용히 잘못된 날짜를 쓰지 않고, 카드 하나 때문에 전체 실행이 멈추지 않는가) — Task 1.
 - `gh pr create` 실패(인증 안 됨, push 충돌 등) 시 상태 기록보다 먼저 실패해서 재시도가 가능한 순서로 호출되는가 — Task 5.
 
 ---
@@ -103,21 +103,32 @@ Expected: FAIL with `ModuleNotFoundError` or `ImportError` (parse_press_releases
 
 `src/models.py`에 `PressRelease` dataclass(위 필드)를 정의한다.
 
-`src/scraper.py`에서 BeautifulSoup으로 `.blog-card__body` 요소를 순서대로 순회하고, 각 요소 안의 `.blog-card__date`, `.blog-card__title a`, `.blog-card__excerpt`를 읽어 `PressRelease`를 만든다. 날짜는 `datetime.strptime(text, "%B %d, %Y")`로 파싱해 `.strftime("%Y-%m-%d")`로 정규화한다. 날짜 파싱이 실패하면 예외가 그대로 전파되게 둔다(조용히 틀린 날짜를 쓰지 않도록).
+`src/scraper.py`에서 BeautifulSoup으로 `.blog-card__body` 요소를 순서대로 순회하고, 각 요소 안의 `.blog-card__date`, `.blog-card__title a`, `.blog-card__excerpt`를 읽어 `PressRelease`를 만든다. 날짜는 `_parse_date()`가 마침표를 제거한 뒤 `"%B %d, %Y"`(December 1, 2026)와 `"%b %d, %Y"`(Dec 1, 2026 / Dec. 1, 2026)를 차례로 시도해 `.strftime("%Y-%m-%d")`로 정규화한다. 어느 형식에도 맞지 않으면 `None`을 돌려주고, `parse_press_releases`는 그 카드만 건너뛰며 날짜 문자열과 URL을 담은 경고를 `print`로 출력한다(조용히 틀린 날짜를 쓰지 않되, 카드 하나 때문에 전체 실행이 멈추지 않도록).
 
 - [ ] **Step 5: 테스트 통과 확인**
 
 Run: `pytest tests/test_scraper.py -v`
 Expected: PASS (위 2개 테스트)
 
-- [ ] **Step 6: 날짜 형식이 예상과 다를 때의 테스트 추가 (Review Focus)**
+- [ ] **Step 6: 날짜 형식이 예상과 다를 때·약어 월일 때의 테스트 추가 (Review Focus)**
 
 ```python
-def test_parse_press_releases_raises_on_unexpected_date_format():
+def test_parse_press_releases_skips_card_with_unexpected_date_format_and_warns(capsys):
     bad_html = LISTING_HTML.replace("December 1, 2026", "2026/12/01")
-    import pytest
-    with pytest.raises(ValueError):
-        parse_press_releases(bad_html)
+    releases = parse_press_releases(bad_html)
+    assert [r.url for r in releases] == ["https://hammerspace.com/release-two/"]
+    assert releases[0].date == "2026-11-23"
+    out = capsys.readouterr().out
+    assert "2026/12/01" in out
+    assert "https://hammerspace.com/release-one/" in out
+
+
+def test_parse_press_releases_accepts_abbreviated_month():
+    abbreviated_html = LISTING_HTML.replace("December 1, 2026", "Dec 1, 2026").replace(
+        "November 23, 2026", "Nov. 23, 2026"
+    )
+    releases = parse_press_releases(abbreviated_html)
+    assert [r.date for r in releases] == ["2026-12-01", "2026-11-23"]
 ```
 
 Run: `pytest tests/test_scraper.py -v` — Expected: PASS
