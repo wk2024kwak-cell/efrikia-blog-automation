@@ -26,7 +26,8 @@
 - 스크래핑 결과가 0건(페이지 구조 변경 등)일 때 파이프라인이 크래시 없이 조용히 종료하는가 — Task 1, Task 6.
 - 보도자료 1건 처리 중 예외(Anthropic API 오류, 네트워크 오류, git/gh 실패)가 발생해도 나머지 건 처리가 계속되고, 실패한 건은 상태에 기록되지 않아 다음 실행에 재시도되는가 — Task 6.
 - 이미 상태 파일에 있는 URL은 다시 초안화/PR 생성되지 않는가(중복 PR 금지) — Task 2, Task 6.
-- 목록 페이지의 날짜 형식("Month D, YYYY" 또는 약어 월 "Mon D, YYYY"/"Mon. D, YYYY")이 예상과 다른 카드는 그 카드만 건너뛰고 날짜 문자열과 URL을 담은 경고를 출력하는가(조용히 잘못된 날짜를 쓰지 않고, 카드 하나 때문에 전체 실행이 멈추지 않는가) — Task 1.
+- 목록 페이지의 날짜 형식("Month D, YYYY" 또는 약어 월 "Mon D, YYYY"/"Mon. D, YYYY")이 예상과 다르거나 요소·링크 `href`가 빠진 카드는 그 카드만 건너뛰고 경고를 출력하는가(조용히 잘못된 날짜를 쓰지 않고, 카드 하나 때문에 전체 실행이 멈추지 않는가) — Task 1.
+- 건너뛴 카드가 1개라도 있으면 새 보도자료 처리는 그대로 하되 `run()`이 `1`을 반환해 실행이 실패로 드러나는가(카드는 찾았지만 날짜 표기나 카드 안 요소가 모두 바뀌어 전부 건너뛰어져도 조용한 초록불로 끝나지 않는가). 단, `.blog-card__body` 셀렉터 자체가 카드를 하나도 찾지 못하는 경우는 위의 "0건" 항목대로 조용히 종료하며 감지하지 못한다 — Task 1, Task 6.
 - `gh pr create` 실패(인증 안 됨, push 충돌 등) 시 상태 기록보다 먼저 실패해서 재시도가 가능한 순서로 호출되는가 — Task 5.
 
 ---
@@ -42,10 +43,10 @@
 **Interfaces:**
 - Produces:
   - `models.PressRelease` — `@dataclass` with fields `title: str`, `url: str`, `date: str` (ISO `YYYY-MM-DD`), `excerpt: str`.
-  - `scraper.parse_press_releases(html: str) -> list[PressRelease]`
+  - `scraper.parse_press_releases(html: str) -> tuple[list[PressRelease], int]` — (파싱된 보도자료, 건너뛴 카드 수)
   - `scraper.parse_article_body(html: str) -> str`
   - `scraper.fetch(url: str) -> str`
-  - `scraper.fetch_press_releases(listing_url: str = "https://hammerspace.com/news-room/") -> list[PressRelease]`
+  - `scraper.fetch_press_releases(listing_url: str = "https://hammerspace.com/news-room/") -> tuple[list[PressRelease], int]`
 
 실제 페이지 구조(2026-12-02 확인): 각 보도자료는 `<div class="... blog-card__body">` 블록 안에 `<p class="... blog-card__date">December 1, 2026</p>`, `<h2 class="... blog-card__title ...">`<a href="...">제목</a></h2>`, `<p class="... blog-card__excerpt">...</p>`가 들어 있다. 기사 본문 페이지는 `<div class="... hs-blog__content">` 안에 여러 `<p>`로 되어 있다.
 
@@ -82,7 +83,8 @@ LISTING_HTML = """
 """
 
 def test_parse_press_releases_returns_all_cards_in_order():
-    releases = parse_press_releases(LISTING_HTML)
+    releases, skipped = parse_press_releases(LISTING_HTML)
+    assert skipped == 0
     assert len(releases) == 2
     assert releases[0].title == "Release One Title"
     assert releases[0].url == "https://hammerspace.com/release-one/"
@@ -91,7 +93,7 @@ def test_parse_press_releases_returns_all_cards_in_order():
     assert releases[1].date == "2026-11-23"
 
 def test_parse_press_releases_returns_empty_list_when_no_cards():
-    assert parse_press_releases("<html><body>no cards here</body></html>") == []
+    assert parse_press_releases("<html><body>no cards here</body></html>") == ([], 0)
 ```
 
 - [ ] **Step 3: 테스트가 실패하는지 확인**
@@ -103,7 +105,7 @@ Expected: FAIL with `ModuleNotFoundError` or `ImportError` (parse_press_releases
 
 `src/models.py`에 `PressRelease` dataclass(위 필드)를 정의한다.
 
-`src/scraper.py`에서 BeautifulSoup으로 `.blog-card__body` 요소를 순서대로 순회하고, 각 요소 안의 `.blog-card__date`, `.blog-card__title a`, `.blog-card__excerpt`를 읽어 `PressRelease`를 만든다. 날짜는 `_parse_date()`가 마침표를 제거한 뒤 `"%B %d, %Y"`(December 1, 2026)와 `"%b %d, %Y"`(Dec 1, 2026 / Dec. 1, 2026)를 차례로 시도해 `.strftime("%Y-%m-%d")`로 정규화한다. 어느 형식에도 맞지 않으면 `None`을 돌려주고, `parse_press_releases`는 그 카드만 건너뛰며 날짜 문자열과 URL을 담은 경고를 `print`로 출력한다(조용히 틀린 날짜를 쓰지 않되, 카드 하나 때문에 전체 실행이 멈추지 않도록).
+`src/scraper.py`에서 BeautifulSoup으로 `.blog-card__body` 요소를 순서대로 순회하고, 각 요소 안의 `.blog-card__date`, `.blog-card__title a`, `.blog-card__excerpt`를 읽어 `PressRelease`를 만든다. 날짜는 `_parse_date()`가 마침표를 제거한 뒤 `"%B %d, %Y"`(December 1, 2026)와 `"%b %d, %Y"`(Dec 1, 2026 / Dec. 1, 2026)를 차례로 시도해 `.strftime("%Y-%m-%d")`로 정규화한다. 어느 형식에도 맞지 않으면 `None`을 돌려주고, `parse_press_releases`는 그 카드만 건너뛰며 날짜 문자열과 URL을 담은 경고를 `print`로 출력한다(조용히 틀린 날짜를 쓰지 않되, 카드 하나 때문에 전체 실행이 멈추지 않도록). 날짜·제목 링크·요약 요소가 없거나 제목 링크에 `href`가 없는 카드도 같은 방식으로 건너뛴다. 건너뛴 카드 수를 세어 `(releases, skipped)`로 함께 반환해, `run()`이 실행 실패로 집계할 수 있게 한다.
 
 - [ ] **Step 5: 테스트 통과 확인**
 
@@ -115,7 +117,8 @@ Expected: PASS (위 2개 테스트)
 ```python
 def test_parse_press_releases_skips_card_with_unexpected_date_format_and_warns(capsys):
     bad_html = LISTING_HTML.replace("December 1, 2026", "2026/12/01")
-    releases = parse_press_releases(bad_html)
+    releases, skipped = parse_press_releases(bad_html)
+    assert skipped == 1
     assert [r.url for r in releases] == ["https://hammerspace.com/release-two/"]
     assert releases[0].date == "2026-11-23"
     out = capsys.readouterr().out
@@ -127,7 +130,8 @@ def test_parse_press_releases_accepts_abbreviated_month():
     abbreviated_html = LISTING_HTML.replace("December 1, 2026", "Dec 1, 2026").replace(
         "November 23, 2026", "Nov. 23, 2026"
     )
-    releases = parse_press_releases(abbreviated_html)
+    releases, skipped = parse_press_releases(abbreviated_html)
+    assert skipped == 0
     assert [r.date for r in releases] == ["2026-12-01", "2026-11-23"]
 ```
 
@@ -169,9 +173,10 @@ def test_fetch_returns_response_text():
 def test_fetch_press_releases_parses_fetched_html():
     with patch("src.scraper.fetch", return_value=LISTING_HTML) as mock_fetch:
         from src.scraper import fetch_press_releases
-        releases = fetch_press_releases("https://hammerspace.com/news-room/")
+        releases, skipped = fetch_press_releases("https://hammerspace.com/news-room/")
         mock_fetch.assert_called_once_with("https://hammerspace.com/news-room/")
         assert len(releases) == 2
+        assert skipped == 0
 ```
 
 `fetch(url)`은 `requests.get(url, timeout=15)`를 호출하고 `raise_for_status()` 후 `.text`를 반환한다. `fetch_press_releases(listing_url=...)`는 `fetch(listing_url)`의 결과를 `parse_press_releases`에 넘긴다.
@@ -574,8 +579,8 @@ git commit -m "feat: commit state and open per-release draft PRs via git/gh"
 **`run()`의 처리 순서 (보도자료 1건당, 실패해도 다음 건으로 계속 진행):**
 
 1. `state = state_store.load_state("state/seen.json")`
-2. `releases = scraper.fetch_press_releases()`
-3. `new_releases = find_new_releases(releases, state)`; 비어 있으면 그대로 종료
+2. `releases, skipped_cards = scraper.fetch_press_releases()`; `had_failure = skipped_cards > 0` (건너뛴 카드가 있으면 경고를 출력하고, 새 보도자료 처리는 계속하되 실행은 실패로 끝낸다)
+3. `new_releases = find_new_releases(releases, state)`; 비어 있으면 `1 if had_failure else 0`을 반환하고 종료
 4. `style_samples`를 `references/*.md` 파일들에서 읽어온다 (정렬된 순서)
 5. `client = anthropic.Anthropic(api_key=os.environ["ANTHROPIC_API_KEY"])`
 6. 각 `release`마다:
@@ -633,7 +638,7 @@ def test_run_processes_one_new_release_end_to_end(tmp_path, monkeypatch):
 
     release = main.PressRelease(title="T", url="https://x/release/", date="2026-12-01", excerpt="e")
 
-    with patch("src.main.scraper.fetch_press_releases", return_value=[release]), \
+    with patch("src.main.scraper.fetch_press_releases", return_value=([release], 0)), \
          patch("src.main.scraper.fetch", return_value="<html></html>"), \
          patch("src.main.scraper.parse_article_body", return_value="본문"), \
          patch("src.main.drafter.generate_draft", return_value="초안"), \
@@ -678,7 +683,7 @@ def test_run_continues_after_one_release_fails_to_draft(tmp_path, monkeypatch):
     failing = main.PressRelease(title="Fail", url="https://x/fail/", date="2026-12-01", excerpt="e")
     ok = main.PressRelease(title="Ok", url="https://x/ok/", date="2026-12-02", excerpt="e")
 
-    with patch("src.main.scraper.fetch_press_releases", return_value=[failing, ok]), \
+    with patch("src.main.scraper.fetch_press_releases", return_value=([failing, ok], 0)), \
          patch("src.main.scraper.fetch", return_value="<html></html>"), \
          patch("src.main.scraper.parse_article_body", return_value="본문"), \
          patch("src.main.drafter.generate_draft", side_effect=[RuntimeError("API down"), "초안"]), \
@@ -720,7 +725,7 @@ def test_run_does_nothing_when_no_new_releases(tmp_path, monkeypatch):
     monkeypatch.setenv("ANTHROPIC_API_KEY", "test-key")
     release = main.PressRelease(title="T", url="https://x/release/", date="2026-12-01", excerpt="e")
 
-    with patch("src.main.scraper.fetch_press_releases", return_value=[release]), \
+    with patch("src.main.scraper.fetch_press_releases", return_value=([release], 0)), \
          patch("src.main.github_ops.commit_and_push_state") as mock_commit, \
          patch("src.main.github_ops.create_draft_pr") as mock_pr:
         main.run()

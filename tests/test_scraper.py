@@ -19,7 +19,8 @@ LISTING_HTML = """
 
 
 def test_parse_press_releases_returns_all_cards_in_order():
-    releases = parse_press_releases(LISTING_HTML)
+    releases, skipped = parse_press_releases(LISTING_HTML)
+    assert skipped == 0
     assert len(releases) == 2
     assert releases[0].title == "Release One Title"
     assert releases[0].url == "https://hammerspace.com/release-one/"
@@ -29,7 +30,7 @@ def test_parse_press_releases_returns_all_cards_in_order():
 
 
 def test_parse_press_releases_returns_empty_list_when_no_cards():
-    assert parse_press_releases("<html><body>no cards here</body></html>") == []
+    assert parse_press_releases("<html><body>no cards here</body></html>") == ([], 0)
 
 
 def test_parse_press_releases_skips_card_missing_an_expected_element():
@@ -41,7 +42,8 @@ def test_parse_press_releases_skips_card_missing_an_expected_element():
   </h2>
 </div>
 """
-    releases = parse_press_releases(malformed_html)
+    releases, skipped = parse_press_releases(malformed_html)
+    assert skipped == 1
     assert len(releases) == 2
     assert {r.url for r in releases} == {
         "https://hammerspace.com/release-one/",
@@ -52,8 +54,9 @@ def test_parse_press_releases_skips_card_missing_an_expected_element():
 def test_parse_press_releases_skips_card_with_unexpected_date_format_and_warns(capsys):
     bad_html = LISTING_HTML.replace("December 1, 2026", "2026/12/01")
 
-    releases = parse_press_releases(bad_html)
+    releases, skipped = parse_press_releases(bad_html)
 
+    assert skipped == 1
     assert [r.url for r in releases] == ["https://hammerspace.com/release-two/"]
     assert releases[0].date == "2026-11-23"
     out = capsys.readouterr().out
@@ -66,9 +69,23 @@ def test_parse_press_releases_accepts_abbreviated_month():
         "November 23, 2026", "Nov. 23, 2026"
     )
 
-    releases = parse_press_releases(abbreviated_html)
+    releases, skipped = parse_press_releases(abbreviated_html)
 
+    assert skipped == 0
     assert [r.date for r in releases] == ["2026-12-01", "2026-11-23"]
+
+
+def test_parse_press_releases_skips_card_whose_link_has_no_href(capsys):
+    no_href_html = LISTING_HTML.replace(
+        '<a href="https://hammerspace.com/release-one/">Release One Title</a>',
+        "<a>Release One Title</a>",
+    )
+
+    releases, skipped = parse_press_releases(no_href_html)
+
+    assert skipped == 1
+    assert [r.url for r in releases] == ["https://hammerspace.com/release-two/"]
+    assert "Skipping" in capsys.readouterr().out
 
 
 ARTICLE_HTML = """
@@ -103,6 +120,7 @@ def test_fetch_press_releases_parses_fetched_html():
     with patch("src.scraper.fetch", return_value=LISTING_HTML) as mock_fetch:
         from src.scraper import fetch_press_releases
 
-        releases = fetch_press_releases("https://hammerspace.com/news-room/")
+        releases, skipped = fetch_press_releases("https://hammerspace.com/news-room/")
         mock_fetch.assert_called_once_with("https://hammerspace.com/news-room/")
         assert len(releases) == 2
+        assert skipped == 0
